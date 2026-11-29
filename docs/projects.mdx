@@ -1,0 +1,114 @@
+---
+title: Projects
+description: lokal.yaml, project resolution, the project compose file and per-user state.
+---
+
+# Projects
+
+A project is a directory that holds a `lokal.yaml`. It can live in any repository, typically a small
+repository of its own next to the apps:
+
+```
+shop/
+  apps/database/          one git repository per app
+  apps/api/
+  shop-stack/             the project directory
+    lokal.yaml
+    compose.yaml          optional, shared by the whole project
+```
+
+## lokal.yaml
+
+```yaml
+name: shop
+workspace: ..
+apps:
+  database:
+    path: apps/database
+    repo: https://github.com/example-org/database.git
+  api:
+    path: apps/api
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | The Compose project name (`[a-z0-9][a-z0-9_-]*`). |
+| `workspace` | no | Base directory for app paths, relative to `lokal.yaml`. Default `..`. |
+| `apps.<name>.path` | yes | The app's directory, relative to the workspace. |
+| `apps.<name>.repo` | no | Where the app can be cloned from. Shown in the warning when the app is missing. |
+| `compose.file` | no | Use this file name for apps instead of the [default lookup](./apps.mdx#compose-file-lookup). |
+
+A JSON schema for editors is in `schemas/lokal.schema.json`; reference it with a
+`# yaml-language-server: $schema=...` comment on the first line.
+
+Apps that are not checked out, or that have no compose file, are skipped with a warning, so a partial checkout still works.
+
+## Registering and finding a project
+
+```bash
+lokal project add <dir>      # register a project directory (the first one becomes the default)
+lokal project list
+lokal project use <name>     # change the default
+lokal project remove <name>
+```
+
+For every command lokal picks the project from the first match of:
+
+1. `--project <name|path>`: a registered name, or a directory containing `lokal.yaml`
+2. the `LOKAL_PROJECT` environment variable (same values)
+3. a `lokal.yaml` in the current directory or any parent
+4. a registered project that has an app containing the current directory
+5. the default project
+
+Rule 4 means you can work inside an app checkout and still run `lokal compose ...` against its project.
+
+## Project compose file
+
+An optional compose file next to `lokal.yaml` holds what the whole project shares, such as a named network or a common
+service. lokal includes it before the apps, and looks for it the same way as for apps: `compose.yaml`, `compose.yml`,
+`docker-compose.yaml`, `docker-compose.yml`. [Overrides](./overrides.mdx) apply to it too.
+
+```yaml
+# compose.yaml in the project directory
+networks:
+  default:
+    name: shop
+```
+
+## The generated root file
+
+lokal writes the root compose file to `~/.lokal/projects/<name>/cache/compose.yaml` before each run. It contains only
+`include:` entries:
+
+```yaml
+include:
+  - path: /work/shop/shop-stack/compose.yaml
+  - path:
+      - /work/shop/apps/database/compose.yaml
+      - /work/shop/apps/database/compose.override.local.yaml
+  - path: /work/shop/apps/api/compose.yaml
+```
+
+It is regenerated every time and is safe to delete. Use `lokal compose config` to see the merged result.
+
+## Per-user state
+
+lokal keeps a little state in `~/.lokal`. Set `LOKAL_HOME` to use a different location.
+
+```
+~/.lokal/
+  config.yaml                    registered projects and the default
+  projects/<name>/
+    config.yaml                  optional per-user settings for this project
+    cache/compose.yaml           the generated root file
+```
+
+`projects/<name>/config.yaml` lets you adapt a project to your machine without touching the shared `lokal.yaml`, for
+example when an app is checked out elsewhere:
+
+```yaml
+workspace: /work/shop
+apps:
+  api:
+    path: /elsewhere/api
+```

@@ -1,0 +1,5 @@
+{
+  "title": "lokal",
+  "description": "Orchestrate multi-repo projects locally with Docker Compose.",
+  "pages": ["index", "projects", "apps", "overrides", "hooks", "commands"]
+}

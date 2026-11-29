@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/project-apricot/lokal/main/schemas/lokal.schema.json",
+  "title": "lokal project file",
+  "type": "object",
+  "required": [
+    "name",
+    "apps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "description": "Compose project name and network name."
+    },
+    "workspace": {
+      "type": "string",
+      "default": "..",
+      "description": "Base for app paths, relative to this file."
+    },
+    "apps": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "App directory, relative to the workspace."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Git URL the app can be cloned from."
+          }
+        }
+      }
+    },
+    "compose": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "App compose file name. By default compose.yaml, compose.yml, docker-compose.yaml and docker-compose.yml are tried in order."
+        }
+      }
+    }
+  }
+}
