@@ -1,0 +1,45 @@
+---
+title: Overrides
+description: The compose override and the gitignored local override.
+---
+
+# Overrides
+
+lokal layers each directory's compose files the way `docker compose` does by default, then adds one more layer for
+changes that only apply to your machine. The same layering applies to every app and to the project directory.
+
+| Layer | File names, first found wins | Committed? |
+| --- | --- | --- |
+| Base | `compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml` | yes |
+| Override | `compose.override.yml`, `compose.override.yaml`, `docker-compose.override.yml`, `docker-compose.override.yaml` | usually |
+| Local override | the override names with `.local` before the extension, e.g. `compose.override.local.yaml` | no |
+
+The Compose override is the same file `docker compose` merges automatically when run in the app directory. The lookup
+does not depend on which base file was found, exactly like Docker, and `.yml` is preferred over `.yaml` for overrides.
+When several files match in one layer, the first is used and lokal prints a warning.
+
+## Local override
+
+Use it for tweaks you do not want to share: a different log level, another published port, a local build argument.
+
+```yaml
+# compose.override.local.yaml in the app directory
+services:
+  api:
+    environment:
+      LOG_LEVEL: debug
+```
+
+Add it to the repository's `.gitignore`. The pattern `compose.override.local.*` covers every name. If a local override
+exists but git does not ignore it, lokal prints a warning on every run so it is not committed by accident. `lokal apps`
+lists the override files each app has.
+
+Merging follows Compose's normal rules, and relative paths in override files resolve against the app directory.
+
+Plain `docker compose` does not load the local override. To run an app on its own with it, pass the files:
+
+```bash
+docker compose -f compose.yaml -f compose.override.local.yaml up -d
+```
+
+Overrides can also change [hooks](./hooks.mdx#changing-a-hook-in-an-override).

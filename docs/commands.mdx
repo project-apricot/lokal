@@ -1,0 +1,91 @@
+---
+title: Commands
+description: Every lokal command and flag.
+---
+
+# Commands
+
+## Global option
+
+`--project <name|path>` selects the project for any command. See
+[how a project is found](./projects.mdx#registering-and-finding-a-project).
+
+## lokal project
+
+| Command | Does |
+| --- | --- |
+| `lokal project add <dir>` | Registers a directory containing `lokal.yaml`. The first project becomes the default. |
+| `lokal project list` | Lists registered projects; the default is marked with `*`. |
+| `lokal project use <name>` | Sets the default project. |
+| `lokal project remove <name>` | Unregisters a project. |
+
+## lokal apps
+
+Prints the project as a tree: the project's shared compose files, then each app with its path and the compose files
+it uses, in the order they are merged (base, [override](./overrides.mdx), local override). An app that is not checked
+out shows where to clone it from, and an app without a compose file says so.
+
+```
+shop  /work/shop/shop-stack
+├─ project files
+│  └─ compose.yaml
+├─ database  /work/shop/apps/database
+│  ├─ compose.yaml
+│  └─ compose.override.local.yaml
+├─ api  /work/shop/apps/api
+│  └─ not found (clone https://github.com/example-org/api.git)
+└─ worker  /work/shop/apps/worker
+   └─ no compose file
+```
+
+## lokal compose
+
+```
+lokal compose [compose global flags] <subcommand> [arguments]
+```
+
+lokal generates the [root file](./projects.mdx#the-generated-root-file), prints a warning for each skipped app, and runs
+`docker compose -p <project> -f <root file> ...` with your arguments. Output is passed through, `SIGTERM` and `SIGHUP`
+are forwarded, and the exit code of `docker compose` is your exit code.
+
+Compose's global flags go before the subcommand: `--profile`, `--env-file`, `--progress`, `--ansi`, `--parallel`,
+`--dry-run`, `--verbose`, `--compatibility` and `--all-resources`. The flags that choose files or the project
+(`-f`, `--file`, `-p`, `--project-name`, `--project-directory`) are rejected, because lokal sets them from the project.
+
+### build
+
+```bash
+lokal compose build [--skip-hooks] [docker build flags] [services...]
+```
+
+1. Works out the targets: the services you name, otherwise every buildable service that is active under the current
+   `--profile` flags.
+2. Runs their [`pre_build` hooks](./hooks.mdx), unless `--skip-hooks`.
+3. Runs `docker compose build` with your flags and the targets.
+
+### up
+
+```bash
+lokal compose up [--skip-hooks] [docker up flags] [services...]
+```
+
+Runs the `pre_build` hooks of the services Compose is about to build (see [when hooks run](./hooks.mdx#when-hooks-run)),
+then `docker compose up` with your arguments unchanged.
+
+### Everything else
+
+Any other subcommand (`logs`, `ps`, `stop`, `start`, `restart`, `down`, `exec`, `config`, ...) goes straight to
+`docker compose`:
+
+```bash
+lokal compose logs -f api
+lokal compose config          # the merged result of all apps and overrides
+lokal compose down -v
+```
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `LOKAL_HOME` | State directory. Default `~/.lokal`. |
+| `LOKAL_PROJECT` | Project to use when `--project` is not given. |

@@ -1,0 +1,55 @@
+---
+title: lokal
+description: Orchestrate multi-repo projects locally with Docker Compose.
+---
+
+# lokal
+
+`lokal` runs a project made of many git repositories on one machine. Each app keeps its own compose file in its own
+repository. A small project directory lists the apps, and `lokal` merges them into one Docker Compose project, so
+you build, start and inspect everything with the commands you already know.
+
+lokal contains no knowledge of any particular project. It only knows its own configuration file and the conventions
+described in these pages.
+
+## How it works
+
+1. You register a **project directory** that contains a `lokal.yaml` listing the apps and where they are checked out.
+2. On every `lokal compose ...` run, lokal generates a root compose file that `include:`s the apps' compose files (plus
+   their overrides), and runs `docker compose` against it with the project name from `lokal.yaml`.
+3. Optional **hooks** declared in an app's compose file run before its image is built.
+
+Everything ends up in one Compose project. lokal defines no network, volume or service of its own: sharing a network
+or running a common service is done with an ordinary compose file in the project directory.
+
+## Install
+
+```bash
+npm i -g @project-apricot/lokal
+```
+
+Requires Node.js 22+ and Docker Compose 2.20+ (for `include`).
+
+## Quick start
+
+```bash
+# 1. register the directory that holds lokal.yaml
+lokal project add ~/dev/projects/shop/shop-stack
+
+# 2. see which apps are present and which are skipped
+lokal apps
+
+# 3. build and run
+lokal compose build
+lokal compose up -d
+lokal compose logs -f api
+lokal compose down
+```
+
+## Documentation
+
+- [Projects](./projects.mdx): `lokal.yaml`, how the project is found, the project compose file and per-user state.
+- [Apps](./apps.mdx): what an app's compose file looks like and how it behaves when run on its own.
+- [Overrides](./overrides.mdx): the compose override and the gitignored local override.
+- [Hooks](./hooks.mdx): commands that run before a build, and how to change them in an override.
+- [Commands](./commands.mdx): every command and flag.

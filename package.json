@@ -1,0 +1,46 @@
+{
+  "name": "@project-apricot/lokal",
+  "version": "0.0.0",
+  "description": "Orchestrate multi-repo projects locally with Docker Compose.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/project-apricot/lokal#readme",
+  "bugs": {
+    "url": "https://github.com/project-apricot/lokal/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/project-apricot/lokal.git"
+  },
+  "type": "module",
+  "bin": {
+    "lokal": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "keywords": [
+    "docker",
+    "compose",
+    "multi-repo",
+    "local-development"
+  ],
+  "scripts": {
+    "build": "node --eval \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "commander": "^14.0.3",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

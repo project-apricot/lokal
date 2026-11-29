@@ -1,0 +1,52 @@
+---
+title: Apps
+description: What an app's compose file looks like and how apps behave on their own.
+---
+
+# Apps
+
+Each app owns its compose file at the root of its repository, like Kubernetes manifests live next to the code. It
+declares everything the app needs to run locally, with local, non-secret values.
+
+```yaml
+name: shop
+services:
+  api:
+    image: example/api
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      LOG_LEVEL: info
+```
+
+## Compose file lookup
+
+lokal finds an app's compose file the way `docker compose` does: the first of `compose.yaml`, `compose.yml`,
+`docker-compose.yaml`, `docker-compose.yml` that exists. If several exist, lokal uses the first and prints a warning,
+as Docker does. Set `compose.file` in [`lokal.yaml`](./projects.mdx#lokalyaml) to use a specific name instead.
+
+## Conventions
+
+- **No absolute paths.** Everything is relative to the app, and relative paths stay relative to the app even though
+  all apps are merged into one project.
+- **No secret values.** lokal has no secret management. Keep real credentials out of files that live in a repository
+  checkout and follow your organization's rules.
+- **Networks.** Attach to the project network through `default`, or declare any other network the app needs in its own
+  file. An identical definition in the app and in the project compose file merges cleanly.
+- **Profiles.** Use `profiles` for optional services; `lokal compose --profile <name> ...` activates them.
+- **Project name.** Consider a top-level `name:` equal to the project's `name`. Compose uses it when the app runs
+  on its own and ignores it under lokal, so both ways of running are the same Compose project (see below).
+
+## Running an app on its own
+
+An app that needs nothing from other apps can also run with a plain `docker compose up` in its directory. Two
+details make the two ways of running agree:
+
+- **Project name.** Standalone, Compose names the project after the directory unless the file sets `name:`. If lokal
+  and the app disagree, resources with fixed names (a network or volume with `name:`) exist "for another project",
+  which gives warnings, and a fixed `container_name` fails with a conflict. With the same `name:` both runs are one
+  project: lokal finds the running containers and `down` from either side removes the same resources.
+- **Dependencies.** An app that depends on services of other apps (`depends_on`) or on a network defined elsewhere
+  cannot run on its own, because Compose rejects a reference to something that is not in the file, even with
+  `required: false`. Under lokal all apps are loaded together, so these references resolve.

@@ -1,0 +1,93 @@
+---
+title: Hooks
+description: Commands that run before a build, and how to change them in an override.
+---
+
+# Hooks
+
+A service can run commands on your machine before its image is built, for example to compile or package the app so
+the Dockerfile can copy the result. Declare them under `x-lokal` in the service:
+
+```yaml
+services:
+  api:
+    build: .
+    x-lokal:
+      hooks:
+        pre_build:
+          - command: ["node", "scripts/package.mjs"]
+            environment:
+              MODE: dev
+          - command: pnpm build
+```
+
+`pre_build` is currently the only hook.
+
+## Entries
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `command` | yes | A list, or a string split into words the way Compose splits a string `command`. |
+| `environment` | no | A map or a list of `KEY=value`, added to the environment lokal runs in. |
+| `id` | no | A name that lets an override change this entry (see below). |
+
+- **No shell.** The command runs directly, so pipes, `&&` and `$VAR` are not interpreted. Use
+  `["sh", "-c", "a && b"]` when you need a shell.
+- **Environment.** Hooks inherit your environment, so `MODE=prod lokal compose build` is visible to them. lokal also
+  sets `LOKAL_PROJECT` and `LOKAL_SERVICE`.
+- **No interpolation.** Compose does not expand `${VAR}` inside hooks. Read variables from the environment instead.
+- **Working directory.** The service's build context, normally the app root.
+- **Order and failure.** Hooks run one after another in list order, one service after another in the order they are targeted. The first non-zero exit
+  aborts the build. Identical hooks of services in the same app run once.
+- A hook needs the service to have a `build` section.
+
+## When hooks run
+
+- `lokal compose build [services]` runs them for the services it builds.
+- `lokal compose up` runs them for the services it is about to build: all of them with `--build`, only services whose
+  image does not exist yet without it, and none with `--no-build`.
+- `--skip-hooks` skips them for one command.
+
+A plain `docker compose` in the app directory does not run hooks. They are part of running the app through lokal.
+
+Hooks execute arbitrary commands from compose files, so be careful with repositories you do not trust, and use
+`--skip-hooks` when in doubt.
+
+## Changing a hook in an override
+
+Compose concatenates lists when it merges a file with its [override](./overrides.mdx), so entries from the base file and
+from the override both run, base first. To change an existing entry instead of adding one, give it an `id`. Entries
+that share an `id` are merged into the position of the first:
+
+- `command` is replaced when the later entry has one.
+- `environment` is merged per key, and a `null` value removes the variable.
+
+```yaml
+# compose.yaml
+services:
+  api:
+    build: .
+    x-lokal:
+      hooks:
+        pre_build:
+          - id: pack
+            command: ["node", "pack.mjs", "--fast"]
+            environment:
+              MODE: dev
+              TARGET: x86
+```
+
+```yaml
+# compose.override.local.yaml: change MODE and drop TARGET, keep the command
+services:
+  api:
+    x-lokal:
+      hooks:
+        pre_build:
+          - id: pack
+            environment:
+              MODE: prod
+              TARGET: null
+```
+
+Entries without an `id` are only concatenated. An `id` that has no `command` anywhere is an error.
